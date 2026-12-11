@@ -9,7 +9,7 @@ mkdir -p "$w/classes" "$w/res/drawable"
 cp icon.xml "$w/res/drawable/"
 "$tools/aapt2" compile --dir "$w/res" -o "$w/res.zip"
 "$tools/aapt2" link -I "$api" --manifest AndroidManifest.xml -o "$w/base.apk" "$w/res.zip"
-javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$api" -d "$w/classes" Main.java Wire.java
+javac -encoding UTF-8 --release 8 -classpath "$api" -d "$w/classes" Main.java Wire.java
 "$tools/d8" --lib "$api" --min-api 28 --output "$w" "$w"/classes/uk/savepoint/local/*.class
 (cd "$w" && zip -q base.apk classes.dex)
 "$tools/zipalign" -f 4 "$w/base.apk" "$w/aligned.apk"
