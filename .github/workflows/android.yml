@@ -13,6 +13,7 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: javac -d /tmp/test Wire.java WireTest.java && java -cp /tmp/test uk.savepoint.local.WireTest
+      - uses: android-actions/setup-android@v3
       - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - run: bash build.sh && sha256sum SavePoint.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
