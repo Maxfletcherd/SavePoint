@@ -13,6 +13,8 @@ final class Vault {
     final File base, home, state;
     final String author;
     final Properties p=new Properties();
+    interface Folder { Snapshot read() throws IOException; }
+    Folder folder;
     int retain=10;
     long quiet=3000;
     boolean interruptForTest;
@@ -92,6 +94,7 @@ final class Vault {
     interface Locked<T>{T run() throws IOException;}
     <T> T lock(Locked<T> op) throws IOException {
         require(!readOnly,"Read-only source");
+        if(folder!=null)return op.run();
         File f=sibling(base,".lock");
         require(f.isFile() && !Files.isSymbolicLink(f.toPath()),"No established game lock");
         try(FileChannel c=FileChannel.open(f.toPath(),StandardOpenOption.WRITE);
@@ -125,6 +128,20 @@ final class Vault {
     }
     Revision capture() throws IOException {
         Revision old=head();
+        if(folder!=null){
+            Snapshot s=folder.read();
+            String hash=s.hash(),observed=p.getProperty("observed");
+            if(old!=null && hash.equals(old.hash)){
+                if(!hash.equals(observed)){p.setProperty("observed",hash);save();}
+                return old;
+            }
+            if(old!=null && hash.equals(observed))return old;
+            require(old==null || old.hash.equals(observed),"Review incoming backup before continuing");
+            require(System.currentTimeMillis()-s.modified>=quiet && hash.equals(folder.read().hash()),"Waiting for stable files");
+            Revision next=Revision.create(s,author,old);
+            keep(next,s.zip());p.setProperty("observed",hash);advance(next,false);
+            return next;
+        }
         if(once && old!=null && !old.id.equals(p.getProperty("initial")))return old;
         if(!base.exists() && old==null && (base.getName().equals(DEMO)||inbox))return null;
         if(old!=null && old.hash.equals(fingerprint(base))){
@@ -234,6 +251,7 @@ final class Vault {
     }
     void apply(Revision old,Revision next) throws IOException {
         Snapshot incoming=unpack(archive(next),next.hash);
+        if(folder!=null){advance(next,true);return;}
         if(old!=null){
             Snapshot before=unpack(archive(old),old.hash);
             preserve(before,incoming);

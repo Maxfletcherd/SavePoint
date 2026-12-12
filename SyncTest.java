@@ -79,6 +79,21 @@ class SyncTest {
     }
     public static void main(String[]args)throws Exception{
         resumeTest();
+        Side custom=new Side("Folder");
+        custom.play("first");
+        Vault backup=custom.open();
+        backup.folder=()->scan(backup.base);
+        Revision initial=backup.scanLocal();
+        Side newer=new Side("Other");
+        newer.play("second");
+        Snapshot next=scan(newer.open().base);
+        Revision incoming=Revision.create(next,"Other",initial);
+        backup.receive(incoming,next.zip());
+        custom.expect("first");
+        require(backup.scanLocal().id.equals(incoming.id),"Private receipt echoed");
+        custom.play("independent");refused(()->backup.scanLocal());
+        custom.play("second");backup.scanLocal();
+        custom.play("third");require(backup.scanLocal().follows(incoming),"Import lost lineage");
         Side source=new Side("Source"),inbox=new Side("Inbox");
         source.trial=true;inbox.sink=true;source.play("unchanged");
         try(FileChannel fc=FileChannel.open(sibling(source.open().base,".lock").toPath(),StandardOpenOption.WRITE);FileLock l=fc.lock()){

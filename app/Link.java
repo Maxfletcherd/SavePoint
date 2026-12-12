@@ -23,6 +23,7 @@ final class Link implements Exchange.Library {
     final ScheduledThreadPoolExecutor worker=new ScheduledThreadPoolExecutor(1);
     final AtomicBoolean inSession=new AtomicBoolean();
     final Discovery discovery;
+    final AppProfiles profiles;
     final String id,model=Build.MODEL;
     final Map<String,String> titles=new HashMap<>();
     volatile String status="Ready",ip="",offer="";
@@ -67,6 +68,7 @@ final class Link implements Exchange.Library {
         demo=new File(c.getFilesDir(),"practice");
         privateRoot=new File(c.getFilesDir(),"versions");
         discovery=new Discovery(c,id,()->{refresh();worker.execute(()->automatic(false));});
+        profiles=new AppProfiles(this);
         worker.setRemoveOnCancelPolicy(true);
         worker.scheduleWithFixedDelay(()->{
             if(auto() && active){
@@ -74,7 +76,8 @@ final class Link implements Exchange.Library {
                     String address=lan().getHostAddress();
                     if(!address.equals(ip)){stop();start();return;}
                 }catch(IOException e){seen=0;refresh();return;}
-                if(!held.isEmpty() || (!online() && needScan()))rescan();
+                profiles.discover();
+                if(dirty || !held.isEmpty() || (!online() && needScan()) || enabled().stream().anyMatch(k->k.startsWith("custom-")))rescan();
                 automatic(false);
             }
         },10,60,TimeUnit.SECONDS);
@@ -111,6 +114,12 @@ final class Link implements Exchange.Library {
     }
     public Vault open(String game)throws IOException {
         require(game.equals(Vault.DEMO)||prefs.getBoolean("allow."+game,false),"Game not enabled");
+        int retain=prefs.getInt("retain."+profiles.app(game),prefs.getInt("retain",10));
+        if(game.startsWith("custom-")){
+            Vault v=new Vault(demo,new File(privateRoot,"custom"),game.substring(7),model);
+            v.folder=new SaveFolder(context,prefs.getString("uri."+game,""));
+            v.retain=retain;return v;
+        }
         boolean once=game.startsWith("once--");
         boolean trial=once||game.startsWith("trial-");
         String title=trial?game.substring(6):game;
@@ -119,7 +128,7 @@ final class Link implements Exchange.Library {
         File versions=once?new File(privateRoot,inbox?"handoff-in":"handoff-out"):trial?new File(privateRoot,inbox?"received":"outbound"):privateRoot;
         Vault v=new Vault(root,versions,title,model);
         v.live=!trial && !game.equals(Vault.DEMO);v.once=once;v.inbox=inbox && !once;v.readOnly=trial && !inbox;
-        v.retain=prefs.getInt("retain",10);
+        v.retain=retain;
         return v;
     }
     void promote(String key)throws IOException{
@@ -134,7 +143,7 @@ final class Link implements Exchange.Library {
         }else require(target.head().id.equals(common.id),"Existing history needs review");
         require(prefs.edit().remove("allow."+key).putBoolean("allow."+title,true)
             .putBoolean("off."+title,false).commit(),"Settings unavailable");
-        if(!source.readOnly)rememberReceipt(title);
+        if(!source.readOnly)profiles.remember(title);
         log("Two-way sync enabled · "+title(title));
         rescan();scheduleScan();
     }
@@ -166,40 +175,17 @@ final class Link implements Exchange.Library {
         return new ArrayList<>(ids);
     }
     public List<String> enabled(){
-        List<String> ids=games();ids.removeIf(k->prefs.getBoolean("off."+k,false));return ids;
-    }
-    void rememberReceipt(String game){
-        if(game.startsWith("trial-"))return;
-        try{
-            Vault v=open(game);Revision h=v.head();
-            if(h!=null && !v.pending() && v.conflict()==null)
-                prefs.edit().putString("receipt",game).putString("receivedId",h.id).commit();
-        }catch(IOException ignored){}
-    }
-    void wakeReceipt(){
-        String game=prefs.getString("receipt",null);
-        if(game==null || !auto() || !enabled().contains(game) || held.containsKey(game)
-                || !context.getSystemService(PowerManager.class).isInteractive()
-                || context.getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()
-                || !context.getSystemService(android.app.NotificationManager.class).areNotificationsEnabled())return;
-        try{
-            Vault v=open(game);Revision h=v.head();
-            if(h==null || v.pending() || v.conflict()!=null || !h.id.equals(prefs.getString("receivedId","")))return;
-            v.checkStable();
-            if(!h.hash.equals(fingerprint(v.base)))return;
-            v.checkStable();
-            if(!prefs.edit().remove("receipt").remove("receivedId").commit())return;
-            new Handler(Looper.getMainLooper()).post(()->Receipt.show(context,"SavePoint save synced"));
-        }catch(IOException ignored){}
+        List<String> ids=games();ids.removeIf(k->prefs.getBoolean("off."+k,false)||(!k.equals(Vault.DEMO)&&!profiles.active(profiles.app(k))));return ids;
     }
     public void event(String game,String note){
-        if("Received".equals(note))rememberReceipt(game);
+        if("Received".equals(note))profiles.remember(game);
+        if("Sent".equals(note)||"Conflict".equals(note))profiles.discard(game);
         if("Sent".equals(note)||"Received".equals(note)||"Conflict".equals(note)){
             boolean asleep=!context.getSystemService(PowerManager.class).isInteractive();
             String message=note+" · "+title(game)+(asleep?" · screen off":"");
             if(game.equals(Vault.DEMO) && !note.equals("Conflict"))
                 android.util.Log.i("SavePointTest",note+" practice, interactive="+!asleep);
-            if(!message.equals(status)){log(message);Background.notice(context,message);}
+            if(!message.equals(status)){log(message);if(note.equals("Conflict"))Background.notice(context,message);}
         }
         if(note.equals("Current")||note.equals("Received")||note.equals("Sent")) held.remove(game);
         else if(!note.matches("Conflict|Behind|Empty|Matched|Read only"))held.put(game,note);
@@ -217,11 +203,12 @@ final class Link implements Exchange.Library {
         log("Practice progress created · waiting for writes");scheduleScan();
     }
     void rescan(){
+        profiles.discover();profiles.arm();
         dirty=false;lastFull=SystemClock.elapsedRealtime();
         for(String game:enabled())try{
             Vault v=open(game);String before=v.p.getProperty("head");
             Revision current=v.scanLocal();held.remove(game);
-            if(current!=null && !current.id.equals(before))log("Queued · "+title(game));
+            if(current!=null && !current.id.equals(before)){profiles.discard(game);log("Queued · "+title(game));}
         }catch(IOException e){held.put(game,e.getMessage());}
         watch();refresh();
     }
@@ -246,8 +233,16 @@ final class Link implements Exchange.Library {
     }
     void watch(){
         for(FileObserver w:watchers)w.stopWatching();watchers.clear();
+        if(auto()&&prefs.getBoolean("library",false)&&profiles.active(AppProfiles.PEANUTS)){
+            FileObserver root=new FileObserver(Storage.defaults().getPath(),FileObserver.CREATE|FileObserver.MOVED_TO){
+                public void onEvent(int event,String name){
+                    if(name!=null&&name.matches("[a-fA-F0-9]{16}")&&!prefs.contains("allow."+name))scheduleScan();
+                }
+            };
+            root.startWatching();watchers.add(root);
+        }
         if(auto())for(String game:enabled())try{
-            Vault v=open(game);if(v.complete())continue;File base=v.base;observe(base,0);observe(sibling(base,"_device"),0);
+            Vault v=open(game);if(v.complete()||v.folder!=null)continue;File base=v.base;observe(base,0);observe(sibling(base,"_device"),0);
         }catch(IOException ignored){}
     }
     void start(){
@@ -385,6 +380,7 @@ final class Link implements Exchange.Library {
         Recovery.schedule(context,enabled);
         Intent i=new Intent(context,Background.class);
         if(enabled){
+            profiles.arm();
             try{context.startForegroundService(i);}catch(Exception e){log("Open SavePoint to restart background sync");}
             if(!second() && !online() && pending())scheduleScan();
         }else {context.stopService(i);release();}

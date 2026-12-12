@@ -1,13 +1,9 @@
-The Thor and Odin wake confirmation now fades after 1.4 seconds. Settings → Preview sync message shows the new style. For the same style outside SavePoint, enable Display over other apps. Without it Android draws a standard short toast.
+## SavePoint 0.3.0
 
-This update streams save hashes, adds scheduled recovery after Android terminates the service, supports promotion from one handoff to two-way sync, and shows a verified receipt on Odin wake.
+Install the signed APK over your existing release on both devices. Keep your data if Android reports a signature mismatch. Use Setup guide for permission explanations, settings links and pairing.
 
-Private paired-sync preview for Android. Install SavePoint.apk from this release on both handhelds. Keep both on the same version.
+- Enable the eligible Peanuts Native library in Apps on both devices. Keep independent backups and verify all default folders are active first. Each game needs an existing first-user save and lock on both devices.
+- Control sync, earlier versions and launch confirmations separately for each app. A verified incoming change can show a translucent pill when the emulator opens. Usage Access and Display over other apps are optional.
+- Add other emulators for read-only folder capture and private backup exchange. Export and import manually to play those copies.
 
-Start in Setup guide. Open Devices on both, choose Show this device on one and the matching address on the other. Confirm the same six digits on both. Use Games → Create practice progress on one handheld at a time. Check Current and the matching hash before switching.
-
-**Use practice data first.** One real single-save handoff was verified by file hashes after a manual service restart. Ongoing two-way use and recovery under memory pressure still need longer testing. Enabling a game authorises automatic replacement after a verified snapshot. Only consider a disposable title with the first profile, default location and an independent backup on each device. Close the game fully. A suspended game can retain its lock.
-
-Updates use a persistent local signing certificate. The original 0.1 temporary certificate is incompatible. Cancel any signature error and preserve existing data. Do not install Actions test builds.
-
-See README for storage limits, background operation, conflict handling and recovery.
+Live syncing is experimental. Suspended games can block incoming progress. Deep sleep and network isolation can delay delivery. Review conflicts in Games before continuing. See README for storage limits and recovery.

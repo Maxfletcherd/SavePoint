@@ -2,6 +2,10 @@
 
 SavePoint pairs two handhelds over local Wi-Fi. It has no cloud account, relay, subscription, analytics or internet requirement for syncing. Start with **Setup guide** and a disposable practice save. The automatic Peanuts integration is an experimental preview.
 
+## First launch
+
+Open Setup guide on both devices. The optional Usage Access and Display over other apps permissions work together to show a translucent receipt when the emulator opens. Android exposes app activity to SavePoint with Usage Access. SavePoint checks locally while a receipt is waiting and the device is unlocked. It keeps no usage history. Notifications cover service status and conflicts. Battery settings may help while asleep.
+
 ## Pair once
 
 1. Install the same signed release on both devices. The original 0.1 test APK used a different key. If Android refuses an update, stop and preserve received ZIPs and app data. Never uninstall Peanuts.
@@ -15,13 +19,17 @@ D-pad moves focus, A activates, B goes back, and L1/R1 change tabs. System dialo
 
 Check the actual active save in Peanuts → game → Saves. Independently back up the correct profile on **both** devices before opting in. The default path is `Android/data/dev.nxnative.android.peanuts/files/saves/<title ID>`. Folder names are matched against an offline title index. You can edit a title locally.
 
+**Apps → Peanuts Native → Enable all eligible games** includes existing and future first-user default folders with established locks. Enable on both handhelds. A game needs a local save on both sides. Only use this mode if every default folder is active. Different histories require a decision in Games. Stop adding new games leaves existing games enabled. Pause app suspends transfers. App settings override default retention and control launch messages.
+
+**Apps → Add another emulator** uses Android’s folder picker. Choose the same app package and enter the same game name on both devices. Grant read access to a local folder containing one game’s saves. Automatic exchange uses private archives. To play a received version, export its ZIP from Games and import through the emulator. Preserve the original first. Restore and conflict choices update the private archive. Independent edits while a received version awaits import pause capture. Reconnect an unavailable folder by repeating setup with the same name. Live replacement requires an emulator-specific safe commit mechanism.
+
 **Review** offers three paths.
 
 - **Test** copies committed data from a read-only source to an app-private inbox on the other handheld. Neither live folder is a target. Choose complementary roles.
 - **Send next save only / Receive next save only** takes verified starting snapshots. Wait for matching starting copies. The next stable changed version is sent once. For games containing progress.sav, a progress file must change. An autosave can qualify. The receiver must still match the original and be unlocked by the game. A completed handoff stays sealed. This is a single test per title and direction. End test hides the row and keeps the copies.
 - **Live sync** is an explicit opt-in on each handheld, per title. This mode permits replacement of live progress. Start with disposable data. Stop the game on both handhelds to release the lock. A suspended game can keep it. Keep independent backups. Do not switch Peanuts profiles or folders after enabling a game. Pause the game in SavePoint before changing paths or restoring outside the app.
 
-After a successful single handoff, choose Enable two-way sync on both devices to use the same verified version as the baseline. On either handheld, allowing notifications enables a one-time wake or unlock message after a verified incoming save. If a peer is busy, keep the receiving game closed until transfer completes. A persisted Android job checks for service loss at a nominal 15-minute interval. Android may delay it. A process killed under memory pressure can miss immediate changes. Reopening SavePoint starts a scan.
+After a successful single handoff, choose Enable two-way sync on both devices to use the same verified version as the baseline. A pending verified receipt appears once when the corresponding app enters the foreground. If a peer is busy, keep the receiving game closed until transfer completes. A persisted Android job checks for service loss at a nominal 15-minute interval. Android may delay it. A process killed under memory pressure can miss immediate changes. Reopening SavePoint starts a scan.
 
 Standard Android storage restrictions can prevent this integration. A visible directory does not prove write access. Picked save folders, legacy saves, additional profiles, removed users and separate variants are not automatically mapped. Do not enable a stale default copy. The app blocks additional profile siblings. Peanuts supports custom locations under Files → Folders → Save folder. For inaccessible locations, use a Peanuts backup with Dashboard → Manual transfers, then import through Peanuts. Android's folder picker and all-files settings cannot reliably grant cross-app access to Android/data. See [Android storage restrictions](https://developer.android.com/training/data-storage/shared/documents-files) and [Peanuts saves and users](https://github.com/igawa6/peanuts-native/blob/main/peanuts-docs/players/faq/saves-and-users.md).
 

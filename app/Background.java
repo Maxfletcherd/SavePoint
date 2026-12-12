@@ -23,8 +23,9 @@ public class Background extends Service {
         public void onReceive(Context c,Intent i){
             Link link=Link.get(c);
             if(!link.auto())return;
+            link.profiles.cursor=System.currentTimeMillis();
+            link.worker.execute(link.profiles::arm);
             if(!Intent.ACTION_USER_PRESENT.equals(i.getAction()))link.worker.execute(link::screenChanged);
-            if(!Intent.ACTION_SCREEN_OFF.equals(i.getAction()))link.worker.schedule(link::wakeReceipt,500,java.util.concurrent.TimeUnit.MILLISECONDS);
         }
     };
     public void onCreate(){

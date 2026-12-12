@@ -37,8 +37,10 @@ final class Exchange {
             else if(v.busy)answer="Game running";
             else if(v.readOnly)answer="Read only";
             else if(other!=null && other.id.equals(remote.id))answer="Conflict";
-            else if(local!=null && local.hash.equals(remote.hash) && other==null)
+            else if(local!=null && local.hash.equals(remote.hash) && other==null){
                 answer=v.receive(remote,v.archive(local));
+                if("Received".equals(answer))answer="Current";
+            }
             else {
                 channel.say("GET");
                 answer=v.receive(remote,Transfer.fetch(channel,v.home));

@@ -18,7 +18,7 @@ public class Main extends Activity {
     static final int BG=0xff0b111d,RAIL=0xff101927,CARD=0xff172335,SOFT=0xff203148,
         MINT=0xff80efc5,INK=0xff101c24,WHITE=0xfff1f6ff,GRAY=0xffa2b3c9,AMBER=0xffffc66f,
         RED=0xffff9094,BLUE=0xff83beff;
-    final String[] tabs={"Dashboard","Games","Devices","Backups","Settings"};
+    final String[] tabs={"Dashboard","Games","Devices","Backups","Settings","Apps"};
     Link link;
     LinearLayout root,rail,body;
     ScrollView scroll;
@@ -68,7 +68,8 @@ public class Main extends Activity {
     void go(int page){tab=page;if(page==2)link.worker.execute(()->link.discovery.broadcast(true));render(true);}
     public void onCreate(Bundle state){
         super.onCreate(state);link=Link.get(this);
-        tab=state!=null?state.getInt("tab"):link.prefs.getBoolean("guided",false)?0:5;
+        tab=state!=null?state.getInt("tab"):link.prefs.getBoolean("guided",false)?0:6;
+        if(state!=null){selectedApp=state.getString("pkg");selectedTitle=state.getString("game");exportKey=state.getString("export");}
         getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
         layout();
     }
@@ -95,7 +96,7 @@ public class Main extends Activity {
         Receipt.current.clear();visible=false;link.update=null;super.onPause();
         if(!link.auto() && link.approval==null)link.doTask(()->{if(!link.auto() && link.update==null)link.stop();});
     }
-    public void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putInt("tab",tab);}
+    public void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putInt("tab",tab);state.putString("pkg",selectedApp);state.putString("game",selectedTitle);state.putString("export",exportKey);}
     public void onBackPressed(){if(tab!=0)go(0);else super.onBackPressed();}
     public boolean dispatchKeyEvent(KeyEvent e){
         int k=e.getKeyCode();
@@ -103,7 +104,7 @@ public class Main extends Activity {
             if(e.getAction()==KeyEvent.ACTION_UP){
                 if(k==KeyEvent.KEYCODE_BUTTON_B)onBackPressed();
                 else if(k==KeyEvent.KEYCODE_BUTTON_A){View v=getCurrentFocus();if(v!=null)v.performClick();}
-                else go((Math.min(tab,4)+(k==KeyEvent.KEYCODE_BUTTON_R1?1:4))%5);
+                else go((Math.min(tab,5)+(k==KeyEvent.KEYCODE_BUTTON_R1?1:5))%6);
             }
             return true;
         }
@@ -118,9 +119,9 @@ public class Main extends Activity {
             logo.addView(icon,new LinearLayout.LayoutParams(dp(26),dp(26)));
             text(logo,"SavePoint",17,WHITE).setGravity(Gravity.CENTER_VERTICAL);
         }
-        for(int i=0;i<=5;i++){
+        for(int i=0;i<=6;i++){
             final int to=i;
-            Button b=button(rail,i==5?"Setup guide":tabs[i],tab==i?0xff1b3c3b:RAIL,()->go(to));
+            Button b=button(rail,i==6?"Setup guide":tabs[i],tab==i?0xff1b3c3b:RAIL,()->go(to));
             if(wide)b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
             else b.setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
             if(tab==i)b.setTextColor(MINT);
@@ -128,12 +129,12 @@ public class Main extends Activity {
         if(wide)text(rail,"  L1 / R1    Switch tabs",11,GRAY);
         seq=200;
         LinearLayout header=line(body,true,0,0);
-        text(header,tab<5?tabs[tab]:"Handheld setup",24,WHITE);
+        text(header,tab<6?tabs[tab]:"Handheld setup",24,WHITE);
         text(header,link.model+"   ·   "+(link.inSession.get()?"Connecting":link.online()?"Online":"Offline"),13,
             link.inSession.get()?BLUE:link.online()?MINT:GRAY).setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
         try{
             switch(tab){case 0:dashboard();break;case 1:games();break;case 2:devices();break;
-                case 3:backups();break;case 4:settings();break;default:guide();}
+                case 3:backups();break;case 4:settings();break;case 5:apps();break;default:guide();}
         }catch(Exception e){text(body,"Storage check needed · "+e.getMessage(),14,RED);}
         if(reset){body.setAlpha(.65f);body.animate().alpha(1f).setDuration(140).start();}
         View focus=root.findViewById(reset || prev<0?201:prev);
@@ -172,7 +173,7 @@ public class Main extends Activity {
         LinearLayout r=row();
         button(r,"Sync history",SOFT,this::history);button(r,"Manual transfers",SOFT,()->startActivity(new Intent(this,Manual.class)));
         if(link.games().size()==1){
-            text(body,"Practice only. Real games stay off until you review them in Games on each handheld.",13,GRAY);
+            text(body,"Practice only. Real games stay off until you enable them in Apps or Games on each handheld.",13,GRAY);
         }
         if(link.paired()){
             r=row();button(r,"Fetch latest saves",SOFT,()->sync("fetch"));button(r,"Send updated saves",SOFT,()->sync("send"));
@@ -190,27 +191,25 @@ public class Main extends Activity {
         boolean thor=link.model.toLowerCase(Locale.ROOT).contains("thor");
         LinearLayout intro=card();
         eyebrow(intro,link.model+"   /   Android "+Build.VERSION.RELEASE);
-        text(intro,thor?"Use the top screen. Keep the lid open until the first transfer completes.":"Keep both handhelds awake during setup. The controller works with touch controls throughout.",14,WHITE);
-        text(intro,"D-pad moves focus. A selects, B goes back. L1 and R1 switch tabs.",13,GRAY);
-        button(intro,link.paired()?"Open dashboard":"Pair my handhelds",MINT,()->{link.prefs.edit().putBoolean("guided",true).apply();go(link.paired()?0:2);});
+        text(intro,thor?"Use the top screen. Keep the lid open until the first transfer completes.":"Keep both handhelds awake during setup. Use touch or the D-pad. A selects and B goes back.",14,WHITE);
+        text(intro,"Start here on both devices. Optional permissions can be skipped. After each change, press Back to check the result.",14,GRAY);
+        access(intro);
         LinearLayout c=card();eyebrow(c,"01    Local network");
         text(c,link.ip.isEmpty()?"Connect both devices to one Wi-Fi network.":"Connected   ·   "+link.ip,15,WHITE);
         text(c,"A hotspot works if it lets clients communicate. If discovery is blocked, enter the other handheld’s IP once.",14,GRAY);
         button(c,"Open Wi-Fi settings",SOFT,()->settingsIntent(new Intent(Settings.ACTION_WIFI_SETTINGS)));
         c=card();eyebrow(c,"02    Pair once");
         text(c,"Open Devices on both. Choose Show this device on one, then select it on the other. Verify the same six digits on both screens.",14,WHITE);
-        button(c,"Devices",SOFT,()->go(2));
+        button(c,link.paired()?"View devices":"Pair my handhelds",MINT,()->{link.prefs.edit().putBoolean("guided",true).apply();go(2);});
         c=card();eyebrow(c,"03    Test without game data");
-        text(c,"In Games, create practice progress on one device only. Wait for Current on both, then repeat on the other. Real games stay off until you enable each one.",14,WHITE);
+        text(c,"In Games, create practice progress on one device only. Wait for Current on both, then repeat on the other. You can enable a whole library or individual games next.",14,WHITE);
         button(c,"Open practice save",SOFT,()->go(1));
         c=card();eyebrow(c,"04    Peanuts Native");
         text(c,Storage.report(),14,WHITE);
         text(c,"Close the game on both systems. Check its Saves tab for the active folder and make a backup on each handheld. Only the default folder and first user are supported. A picked folder may leave an older copy behind. Never enable that old copy.",14,GRAY);
         text(c,"If restricted, use Peanuts’ Back up saves and SavePoint’s manual ZIP transfer. Android’s folder picker cannot unlock another app’s Android/data folder.",14,GRAY);
         button(c,"Peanuts app info",SOFT,()->appInfo("dev.nxnative.android.peanuts"));
-        c=card();eyebrow(c,"05    Background access");
-        text(c,thor?"If sync stops after closing the lid, check SavePoint under Battery and allow background activity. Deep sleep can still delay Wi-Fi.":"In App info, open App battery usage and allow background use if transfers stop during sleep.",14,GRAY);
-        access(c);
+        button(c,"Choose apps and games",SOFT,()->go(5));
         button(body,"Finish setup",MINT,()->{link.prefs.edit().putBoolean("guided",true).apply();go(0);});
     }
     void settingsIntent(Intent intent){
@@ -219,11 +218,18 @@ public class Main extends Activity {
     void appInfo(String pkg){settingsIntent(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+pkg)));}
     void access(LinearLayout c){
         boolean overlay=Settings.canDrawOverlays(this);
-        text(c,"Wake confirmation",16,WHITE);
-        text(c,"After a verified save, a small message appears once at wake or unlock. Allow notifications and choose SavePoint in Display over other apps for the translucent version. It never takes controller focus or intercepts taps.",13,GRAY);
-        button(c,"Preview sync message",SOFT,()->Receipt.show(getApplicationContext(),"SavePoint save synced"));
+        boolean usage=AppProfiles.access(this);
+        eyebrow(c,"Optional   /   Show a message when an emulator opens");
+        text(c,"1   Usage access lets SavePoint detect when you open an emulator. Android grants access to app activity. SavePoint checks locally for pending confirmations and keeps no usage history.",14,WHITE);
+        button(c,usage?"Usage access on · Manage":"Open Usage access → SavePoint",SOFT,()->{
+            Intent i=new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS,Uri.parse("package:"+getPackageName()));
+            try{startActivity(i);}catch(Exception missing){settingsIntent(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));}
+        });
+        text(c,"2   Display over other apps shows a translucent confirmation after delivery. Select SavePoint and allow it. The pill never takes focus or blocks taps.",14,WHITE);
         button(c,overlay?"Display over other apps on · Manage":"Allow display over other apps",
             SOFT,()->settingsIntent(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName()))));
+        eyebrow(c,"Optional   /   Stay connected");
+        text(c,"3   Notifications show background sync status and conflicts. You can still sync without them.",14,WHITE);
         boolean allowed=getSystemService(NotificationManager.class).areNotificationsEnabled();
         button(c,allowed?"Notifications on · Manage":"Allow notifications",SOFT,()->{
             if(!allowed && Build.VERSION.SDK_INT>=33 && !link.prefs.getBoolean("asked",false)){
@@ -232,9 +238,17 @@ public class Main extends Activity {
             }else settingsIntent(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));
         });
         boolean exempt=getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName());
-        text(c,exempt?"Battery optimisation off":"Android may defer transfers in deep sleep. Unrestricted battery use can help and uses more power.",13,GRAY);
+        text(c,"4   Battery access helps sync while asleep. In App info, choose Battery → Unrestricted if transfers stall. This may use more power. Wi-Fi can still sleep.",14,WHITE);
+        text(c,exempt?"Unrestricted background use":"Battery optimisation active",13,GRAY);
         button(c,"SavePoint app info · Battery",SOFT,()->appInfo(getPackageName()));
         button(c,"Battery optimisation list",SOFT,()->settingsIntent(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)));
+        eyebrow(c,"Built in   /   Local transfers");
+        text(c,"Wi-Fi finds your paired handheld. Background sync resumes after restart and briefly keeps the CPU awake during transfers. No cloud account needed.",14,WHITE);
+        text(c,"Peanuts uses its default saves folder. Other apps ask for read access to one game folder when you add it. Choose Use this folder, then Allow.",14,GRAY);
+        text(c,Storage.report(),13,MINT);
+    }
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(request,permissions,results);render(false);
     }
     void devices(){
         LinearLayout c=card();eyebrow(c,"This handheld");
@@ -281,6 +295,11 @@ public class Main extends Activity {
             if(v.once && status.equals("Current"))status=v.complete()?"Handoff complete":"Matching starting copies";
             text(c,status,13,other!=null?RED:off||h==null?GRAY:link.held.containsKey(key)||v.pending()?AMBER:MINT);
             text(c,link.title(key),18,WHITE);
+            if(!key.equals(Vault.DEMO)&&!link.profiles.active(link.profiles.app(key)))text(c,"App paused",14,AMBER);
+            if(v.folder!=null){
+                text(c,"Private backup only · Export and import manually to play.",14,BLUE);
+                if(h!=null)button(c,"Export latest ZIP",SOFT,()->export(key));
+            }
             text(c,v.once?(v.readOnly?"One save · send only":"One save · receive only"):v.readOnly?"Read-only test · committed saves only":v.inbox?"Private inbox · Peanuts unchanged":key.equals(Vault.DEMO)?"Isolated test · no game data":key,13,GRAY);
             if(h!=null)text(c,(other==null?"":"Local    ")+info(h)+"   ·   "+h.hash.substring(0,10),14,WHITE);
             if(v.complete())button(c,"Enable two-way sync",MINT,()->confirm("Enable two-way sync?",
@@ -303,7 +322,7 @@ public class Main extends Activity {
             }));
             else if(!key.equals(Vault.DEMO))button(r,"Name game",SOFT,()->titleDialog(key));
         }
-        LinearLayout c=card();eyebrow(c,"Peanuts Native · off by default");
+        LinearLayout c=card();eyebrow(c,"Peanuts Native · individual games");
         text(c,"Verify the default folder in Peanuts on both devices. Custom folders and additional profiles require manual transfer.",14,GRAY);
         File[] dirs=Storage.defaults().listFiles();
         if(dirs!=null)for(File f:dirs){
@@ -342,7 +361,7 @@ public class Main extends Activity {
         }));
     }
     void backups()throws Exception{
-        text(body,"Up to "+link.prefs.getInt("retain",10)+" previous versions per game · stored on this handheld",14,GRAY);
+        text(body,"Default · "+link.prefs.getInt("retain",10)+" previous versions per game · overrides in Apps",14,GRAY);
         for(String key:link.games()){
             Vault v=link.open(key);Revision h=v.head(),other=v.conflict();
             LinearLayout c=card();eyebrow(c,link.title(key));
@@ -359,6 +378,109 @@ public class Main extends Activity {
             }
         }
         button(body,"Received ZIPs and manual transfers",SOFT,()->startActivity(new Intent(this,Manual.class)));
+    }
+    void changed(){
+        render(false);
+        link.doTask(()->{link.rescan();if(link.auto())link.scheduleScan();});
+    }
+    void apps(){
+        SharedPreferences p=link.prefs;
+        AppProfiles profiles=link.profiles;
+        for(String pkg:profiles.apps()){
+            LinearLayout c=card();
+            boolean peanuts=pkg.equals(AppProfiles.PEANUTS);
+            eyebrow(c,peanuts?"Peanuts Native":p.getString("profile."+pkg,pkg));
+            text(c,pkg,12,GRAY);
+            if(peanuts){
+                boolean library=p.getBoolean("library",false);
+                text(c,"Two-way sync for first-user saves in the default folder. Start a save on both devices to link a game. Different histories wait for your choice.",14,WHITE);
+                button(c,library?"Stop adding new games":"Enable all eligible games",MINT,()->{
+                    if(library){p.edit().putBoolean("library",false).apply();changed();return;}
+                    confirm("Sync this library?","Check the active folder and keep separate backups on both handhelds. SavePoint will include current and future default saves, back up before replacing progress and wait while a receiving game is open. Paused games stay paused.","Enable library",()->{
+                        p.edit().putBoolean("library",true).apply();changed();
+                    });
+                });
+            }else{
+                text(c,"Automatic private backups only. Choose one local save folder per game on both devices. Use Games → Export latest ZIP and import manually. Live files stay untouched.",14,WHITE);
+                button(c,"Connect game folder",MINT,()->pickFolder(pkg));
+            }
+            boolean active=profiles.active(pkg),alerts=profiles.alerts(pkg);
+            LinearLayout r=line(c,wide,0,0);
+            button(r,active?"Pause app":"Resume app",SOFT,()->{p.edit().putBoolean("paused."+pkg,active).apply();changed();});
+            button(r,alerts?"Launch pill · On":"Launch pill · Off",SOFT,()->{
+                SharedPreferences.Editor edit=p.edit().putBoolean("alerts."+pkg,!alerts);
+                for(String k:link.games())if(profiles.app(k).equals(pkg))edit.remove("notice."+k).remove("arrived."+k);
+                edit.apply();render(false);
+            });
+            String pref="retain."+pkg;
+            button(r,p.contains(pref)?p.getInt(pref,10)+" backups":"Backups · Default",SOFT,()->new AlertDialog.Builder(this)
+                .setTitle("Earlier backups expire on next change")
+                .setItems(new String[]{"Use Settings default","5","10","20","30"},(d,i)->{
+                    if(i==0)p.edit().remove(pref).apply();else p.edit().putInt(pref,new int[]{0,5,10,20,30}[i]).apply();
+                    render(false);
+                }).show());
+            if(alerts&&(!AppProfiles.access(this)||!Settings.canDrawOverlays(this)))button(c,"Set up launch permissions",SOFT,()->go(6));
+        }
+        button(body,"Add another emulator",SOFT,()->{
+            android.content.pm.PackageManager pm=getPackageManager();
+            TreeMap<String,String> choices=new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+            List<String> configured=profiles.apps();
+            for(android.content.pm.ResolveInfo a:pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)){
+                String pkg=a.activityInfo.packageName;
+                if(!pkg.equals(getPackageName())&&!configured.contains(pkg))choices.put(a.loadLabel(pm)+" · "+pkg,pkg);
+            }
+            String[] labels=choices.keySet().toArray(new String[0]);
+            new AlertDialog.Builder(this).setTitle("Choose an app for private backups").setItems(labels,(d,i)->{
+                String pkg=choices.get(labels[i]);
+                p.edit().putString("profile."+pkg,labels[i].split(" · ")[0]).apply();render(false);
+            }).show();
+        });
+    }
+    String selectedApp,selectedTitle,exportKey;
+    void pickFolder(String pkg){
+        EditText e=new EditText(this);e.setHint("Same game name on both handhelds");
+        new AlertDialog.Builder(this).setTitle("Name one game").setView(e).setPositiveButton("Choose folder",(d,i)->{
+            selectedTitle=e.getText().toString().trim();selectedApp=pkg;
+            if(selectedTitle.isEmpty()||selectedTitle.length()>100){message("Game name","Use 1 to 100 characters.");return;}
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).putExtra(Intent.EXTRA_LOCAL_ONLY,true)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),11);
+        }).setNegativeButton("Cancel",null).show();
+    }
+    void export(String key){
+        exportKey=key;
+        startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/zip").putExtra(Intent.EXTRA_LOCAL_ONLY,true).putExtra(Intent.EXTRA_TITLE,link.title(key)+".zip"),12);
+    }
+    @Override protected void onActivityResult(int code,int result,Intent data){
+        super.onActivityResult(code,result,data);
+        if(result!=RESULT_OK||data==null||data.getData()==null)return;
+        Uri uri=data.getData();
+        String pkg=selectedApp,title=selectedTitle,game=exportKey;
+        link.doTask(()->{
+            if(code==11&&pkg!=null&&title!=null){
+                String key="custom-"+Snapshot.hex(Snapshot.sha().digest((pkg+"\n"+title.toLowerCase(Locale.ROOT)).getBytes("UTF-8"))).substring(0,16);
+                new SaveFolder(this,uri.toString()).read();
+                getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                String previous=link.prefs.getString("uri."+key,null);
+                link.prefs.edit().putString("uri."+key,uri.toString()).putString("owner."+key,pkg)
+                    .putString("title."+key,title).putBoolean("allow."+key,true).commit();
+                if(previous!=null&&!previous.equals(uri.toString())&&!link.prefs.getAll().containsValue(previous)){
+                    try{getContentResolver().releasePersistableUriPermission(Uri.parse(previous),Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(SecurityException ignored){}
+                }
+                link.rescan();if(link.auto())link.scheduleScan();runOnUiThread(()->go(1));
+            }else if(code==12&&game!=null){
+                Snapshot.require("com.android.externalstorage.documents".equals(uri.getAuthority()),"Choose local storage");
+                Vault v=link.open(game);Revision h=v.head();
+                Snapshot s=Snapshot.unpack(v.archive(h),h.hash);
+                try(java.util.zip.ZipOutputStream out=new java.util.zip.ZipOutputStream(getContentResolver().openOutputStream(uri,"wt"))){
+                    for(Map.Entry<String,byte[]> entry:s.files.entrySet()){
+                        out.putNextEntry(new java.util.zip.ZipEntry(entry.getKey().substring(5)));
+                        out.write(entry.getValue());out.closeEntry();
+                    }
+                }
+                link.log("Exported · "+link.title(game));
+            }
+        });
     }
     void settings(){
         LinearLayout c=card();eyebrow(c,"Automatic sync");
@@ -377,7 +499,7 @@ public class Main extends Activity {
                 }).show();
         });
         button(c,"View sync history",SOFT,this::history);
-        c=card();eyebrow(c,"SavePoint   /   0.2.0 alpha 4");
+        c=card();eyebrow(c,"SavePoint   /   0.3.0");
         text(c,"Install the signed APK over this app. If Android reports a signature mismatch, cancel and keep the installed app. Updates require GitHub access. Sync stays local.",14,GRAY);
         button(c,"Open private releases",SOFT,()->settingsIntent(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/Maxfletcherd/SavePoint/releases"))));
     }
