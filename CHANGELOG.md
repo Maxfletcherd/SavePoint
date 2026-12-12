@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0-alpha.3 · 12 December 2026
+
+- Smaller, translucent mint confirmation with a short fade and a Settings preview. The optional Android overlay is touch-through and never requests focus.
+
 ## 0.2.0-alpha.2 · 12 December 2026
 
 - Promote a finished single handoff into ongoing two-way sync on both devices using the verified shared version.

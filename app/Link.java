@@ -189,8 +189,7 @@ final class Link implements Exchange.Library {
             if(!h.hash.equals(fingerprint(v.base)))return;
             v.checkStable();
             if(!prefs.edit().remove("receipt").remove("receivedId").commit())return;
-            new Handler(Looper.getMainLooper()).post(()->android.widget.Toast.makeText(context,
-                    "SavePoint save synced",android.widget.Toast.LENGTH_LONG).show());
+            new Handler(Looper.getMainLooper()).post(()->Receipt.show(context,"SavePoint save synced"));
         }catch(IOException ignored){}
     }
     public void event(String game,String note){

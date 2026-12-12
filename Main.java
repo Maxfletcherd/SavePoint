@@ -88,11 +88,11 @@ public class Main extends Activity {
         body=line(null,false,0,wide?19:14);scroll.addView(body);setContentView(root);
     }
     public void onResume(){
-        super.onResume();visible=true;link.update=()->{handler.removeCallbacks(redraw);handler.postDelayed(redraw,150);};
+        super.onResume();Receipt.current=new java.lang.ref.WeakReference<Activity>(this);visible=true;link.update=()->{handler.removeCallbacks(redraw);handler.postDelayed(redraw,150);};
         link.doTask(()->{link.start();if(link.auto())link.setAuto(true);});render(false);
     }
     public void onPause(){
-        visible=false;link.update=null;super.onPause();
+        Receipt.current.clear();visible=false;link.update=null;super.onPause();
         if(!link.auto() && link.approval==null)link.doTask(()->{if(!link.auto() && link.update==null)link.stop();});
     }
     public void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putInt("tab",tab);}
@@ -360,6 +360,11 @@ public class Main extends Activity {
         button(c,link.auto()?"Pause automatic sync":link.paired()?"Resume automatic sync":"Pair devices",MINT,()->{
             if(!link.paired())go(2);else link.doTask(()->link.setAuto(!link.auto()));
         });
+        button(c,"Preview sync message",SOFT,()->Receipt.show(getApplicationContext(),"SavePoint save synced"));
+        if(link.model.toLowerCase(Locale.ROOT).contains("odin")){
+            button(c,Settings.canDrawOverlays(this)?"Translucent pop-up · Manage":"Allow translucent pop-up over games",
+                SOFT,()->settingsIntent(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName()))));
+        }
         access(c);
         c=card();eyebrow(c,"Storage");
         text(c,Storage.report(),14,WHITE);
@@ -371,7 +376,7 @@ public class Main extends Activity {
                 }).show();
         });
         button(c,"View sync history",SOFT,this::history);
-        c=card();eyebrow(c,"SavePoint   /   0.2.0 alpha 2");
+        c=card();eyebrow(c,"SavePoint   /   0.2.0 alpha 3");
         text(c,"Install the signed APK over this app. If Android reports a signature mismatch, cancel and keep the installed app. Updates require GitHub access. Sync stays local.",14,GRAY);
         button(c,"Open private releases",SOFT,()->settingsIntent(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/Maxfletcherd/SavePoint/releases"))));
     }
