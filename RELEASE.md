@@ -1,0 +1,9 @@
+Private paired-sync preview for Android. Install SavePoint.apk from this release on both handhelds. Keep both on the same version.
+
+Start in Setup guide. Open Devices on both, choose Show this device on one and the matching address on the other. Confirm the same six digits on both. Use Games → Create practice progress on one handheld at a time. Check Current and the matching hash before switching.
+
+**Use practice data first.** Live Peanuts writes have not been validated on real progress. Enabling a game authorises automatic replacement after a verified snapshot. Only consider a disposable title with the first profile, default location and an independent backup on each device. Close the game fully. A suspended game can retain its lock.
+
+Updates use a persistent local signing certificate. The original 0.1 temporary certificate is incompatible. Cancel any signature error and preserve existing data. Do not install Actions test builds.
+
+See README for storage limits, background operation, conflict handling and recovery.

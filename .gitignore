@@ -1,0 +1,14 @@
+*.p12
+*.jks
+*.keystore
+*.key
+*.pem
+*.properties
+.env*
+*.apk
+*.idsig
+SHA256SUMS
+*.zip
+*.class
+.DS_Store
+build/

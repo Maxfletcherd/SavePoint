@@ -1,27 +1,31 @@
-name: Android APK
-on: [push, workflow_dispatch]
+name: Android verification
+on: [push, pull_request, workflow_dispatch]
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - run: javac -d /tmp/test Wire.java WireTest.java && java -cp /tmp/test uk.savepoint.local.WireTest
-      - run: ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
-      - run: bash build.sh && sha256sum SavePoint.apk > SHA256SUMS
+      - name: Test pairing, transfers, recovery and history
+        run: bash test.sh
+      - name: Build and verify disposable CI APK
+        run: |
+          bash build.sh
+          sha256sum -c SHA256SUMS
+          mv SavePoint.apk CI-only.apk
+          sha256sum CI-only.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: SavePoint
+          name: ci-only-do-not-install
+          retention-days: 5
           path: |
-            SavePoint.apk
+            CI-only.apk
             SHA256SUMS
-      - if: github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "test-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" SavePoint.apk SHA256SUMS --target "$GITHUB_SHA" --prerelease --title "SavePoint test $GITHUB_RUN_NUMBER" --notes "Temporary test signing key. Export transfers before uninstalling."
