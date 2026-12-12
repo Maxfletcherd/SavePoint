@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0-alpha.4 · 12 December 2026
+
+- Both handhelds now have the wake confirmation, permission status, preview and settings link in Setup guide and Settings.
+
 ## 0.2.0-alpha.3 · 12 December 2026
 
 - Smaller, translucent mint confirmation with a short fade and a Settings preview. The optional Android overlay is touch-through and never requests focus.

@@ -218,6 +218,12 @@ public class Main extends Activity {
     }
     void appInfo(String pkg){settingsIntent(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+pkg)));}
     void access(LinearLayout c){
+        boolean overlay=Settings.canDrawOverlays(this);
+        text(c,"Wake confirmation",16,WHITE);
+        text(c,"After a verified save, a small message appears once at wake or unlock. Allow notifications and choose SavePoint in Display over other apps for the translucent version. It never takes controller focus or intercepts taps.",13,GRAY);
+        button(c,"Preview sync message",SOFT,()->Receipt.show(getApplicationContext(),"SavePoint save synced"));
+        button(c,overlay?"Display over other apps on · Manage":"Allow display over other apps",
+            SOFT,()->settingsIntent(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName()))));
         boolean allowed=getSystemService(NotificationManager.class).areNotificationsEnabled();
         button(c,allowed?"Notifications on · Manage":"Allow notifications",SOFT,()->{
             if(!allowed && Build.VERSION.SDK_INT>=33 && !link.prefs.getBoolean("asked",false)){
@@ -360,11 +366,6 @@ public class Main extends Activity {
         button(c,link.auto()?"Pause automatic sync":link.paired()?"Resume automatic sync":"Pair devices",MINT,()->{
             if(!link.paired())go(2);else link.doTask(()->link.setAuto(!link.auto()));
         });
-        button(c,"Preview sync message",SOFT,()->Receipt.show(getApplicationContext(),"SavePoint save synced"));
-        if(link.model.toLowerCase(Locale.ROOT).contains("odin")){
-            button(c,Settings.canDrawOverlays(this)?"Translucent pop-up · Manage":"Allow translucent pop-up over games",
-                SOFT,()->settingsIntent(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName()))));
-        }
         access(c);
         c=card();eyebrow(c,"Storage");
         text(c,Storage.report(),14,WHITE);
@@ -376,7 +377,7 @@ public class Main extends Activity {
                 }).show();
         });
         button(c,"View sync history",SOFT,this::history);
-        c=card();eyebrow(c,"SavePoint   /   0.2.0 alpha 3");
+        c=card();eyebrow(c,"SavePoint   /   0.2.0 alpha 4");
         text(c,"Install the signed APK over this app. If Android reports a signature mismatch, cancel and keep the installed app. Updates require GitHub access. Sync stays local.",14,GRAY);
         button(c,"Open private releases",SOFT,()->settingsIntent(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/Maxfletcherd/SavePoint/releases"))));
     }

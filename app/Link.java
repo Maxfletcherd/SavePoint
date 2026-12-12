@@ -169,7 +169,7 @@ final class Link implements Exchange.Library {
         List<String> ids=games();ids.removeIf(k->prefs.getBoolean("off."+k,false));return ids;
     }
     void rememberReceipt(String game){
-        if(!model.toLowerCase(Locale.ROOT).contains("odin") || game.startsWith("trial-"))return;
+        if(game.startsWith("trial-"))return;
         try{
             Vault v=open(game);Revision h=v.head();
             if(h!=null && !v.pending() && v.conflict()==null)

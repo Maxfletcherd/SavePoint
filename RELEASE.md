@@ -1,4 +1,4 @@
-The Odin wake confirmation now fades after 1.4 seconds. Settings → Preview sync message shows the new style. For the same style outside SavePoint, enable Display over other apps. Without it Android draws a standard short toast.
+The Thor and Odin wake confirmation now fades after 1.4 seconds. Settings → Preview sync message shows the new style. For the same style outside SavePoint, enable Display over other apps. Without it Android draws a standard short toast.
 
 This update streams save hashes, adds scheduled recovery after Android terminates the service, supports promotion from one handoff to two-way sync, and shows a verified receipt on Odin wake.
 
