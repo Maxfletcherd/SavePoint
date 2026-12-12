@@ -118,9 +118,25 @@ final class Link implements Exchange.Library {
         File root=inbox && !once?new File(context.getFilesDir(),"inbox"):game.equals(Vault.DEMO)?demo:Storage.defaults();
         File versions=once?new File(privateRoot,inbox?"handoff-in":"handoff-out"):trial?new File(privateRoot,inbox?"received":"outbound"):privateRoot;
         Vault v=new Vault(root,versions,title,model);
-        v.once=once;v.inbox=inbox && !once;v.readOnly=trial && !inbox;
+        v.live=!trial && !game.equals(Vault.DEMO);v.once=once;v.inbox=inbox && !once;v.readOnly=trial && !inbox;
         v.retain=prefs.getInt("retain",10);
         return v;
+    }
+    void promote(String key)throws IOException{
+        require(key.startsWith("once--"),"Not a handoff");
+        Vault source=open(key);
+        require(source.complete(),"Finish the first handoff");
+        String title=key.substring(6);
+        Vault target=new Vault(Storage.defaults(),privateRoot,title,model);
+        Revision common=source.head();
+        if(target.head()==null){
+            target.keep(common,source.archive(common));target.advance(common,false);target.ack(common.id);
+        }else require(target.head().id.equals(common.id),"Existing history needs review");
+        require(prefs.edit().remove("allow."+key).putBoolean("allow."+title,true)
+            .putBoolean("off."+title,false).commit(),"Settings unavailable");
+        if(!source.readOnly)rememberReceipt(title);
+        log("Two-way sync enabled · "+title(title));
+        rescan();scheduleScan();
     }
     void handoff(String title,boolean receiver)throws IOException{
         require(title.matches("[0-9a-fA-F]{16}") && !games().contains(title),"Invalid game");
@@ -152,7 +168,33 @@ final class Link implements Exchange.Library {
     public List<String> enabled(){
         List<String> ids=games();ids.removeIf(k->prefs.getBoolean("off."+k,false));return ids;
     }
+    void rememberReceipt(String game){
+        if(!model.toLowerCase(Locale.ROOT).contains("odin") || game.startsWith("trial-"))return;
+        try{
+            Vault v=open(game);Revision h=v.head();
+            if(h!=null && !v.pending() && v.conflict()==null)
+                prefs.edit().putString("receipt",game).putString("receivedId",h.id).commit();
+        }catch(IOException ignored){}
+    }
+    void wakeReceipt(){
+        String game=prefs.getString("receipt",null);
+        if(game==null || !auto() || !enabled().contains(game) || held.containsKey(game)
+                || !context.getSystemService(PowerManager.class).isInteractive()
+                || context.getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()
+                || !context.getSystemService(android.app.NotificationManager.class).areNotificationsEnabled())return;
+        try{
+            Vault v=open(game);Revision h=v.head();
+            if(h==null || v.pending() || v.conflict()!=null || !h.id.equals(prefs.getString("receivedId","")))return;
+            v.checkStable();
+            if(!h.hash.equals(fingerprint(v.base)))return;
+            v.checkStable();
+            if(!prefs.edit().remove("receipt").remove("receivedId").commit())return;
+            new Handler(Looper.getMainLooper()).post(()->android.widget.Toast.makeText(context,
+                    "SavePoint save synced",android.widget.Toast.LENGTH_LONG).show());
+        }catch(IOException ignored){}
+    }
     public void event(String game,String note){
+        if("Received".equals(note))rememberReceipt(game);
         if("Sent".equals(note)||"Received".equals(note)||"Conflict".equals(note)){
             boolean asleep=!context.getSystemService(PowerManager.class).isInteractive();
             String message=note+" · "+title(game)+(asleep?" · screen off":"");
@@ -320,7 +362,7 @@ final class Link implements Exchange.Library {
         try{
             if(!urgent){
                 if(!online())discovery.broadcast(true);
-                if(online() && second() && !pending())return;
+                if(online() && second() && !pending() && held.isEmpty())return;
                 if(!online() && id.compareTo(prefs.getString("peer",""))>0 && seen==0){
                     worker.schedule(()->{if(!online())automatic(true);},6,TimeUnit.SECONDS);return;
                 }
@@ -341,6 +383,7 @@ final class Link implements Exchange.Library {
     }
     void setAuto(boolean enabled){
         prefs.edit().putBoolean("auto",enabled).apply();
+        Recovery.schedule(context,enabled);
         Intent i=new Intent(context,Background.class);
         if(enabled){
             try{context.startForegroundService(i);}catch(Exception e){log("Open SavePoint to restart background sync");}

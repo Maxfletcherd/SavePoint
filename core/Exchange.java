@@ -34,6 +34,7 @@ final class Exchange {
                 require(local.hash.equals(remote.hash),"Version mismatch");
                 v.ack(local.id);answer="Current";
             }else if(local!=null && local.follows(remote))answer="Behind";
+            else if(v.busy)answer="Game running";
             else if(v.readOnly)answer="Read only";
             else if(other!=null && other.id.equals(remote.id))answer="Conflict";
             else if(local!=null && local.hash.equals(remote.hash) && other==null)

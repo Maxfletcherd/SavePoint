@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-alpha.2 · 12 December 2026
+
+- Promote a finished single handoff into ongoing two-way sync on both devices using the verified shared version.
+- Stream hashes for unchanged files, check committed saves while games run and defer writes to a busy destination.
+- Reconnect after package updates and schedule recovery after memory pressure.
+- Show a verified receipt once on Odin wake or unlock with notifications enabled.
+
 ## 0.2.0-alpha.1 · 12 December 2026
 
 - Added persistent two-device pairing with a six-digit comparison, Keystore protection, NSD discovery, LAN broadcast fallback and manual reconnect.

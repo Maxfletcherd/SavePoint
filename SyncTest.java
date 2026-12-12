@@ -99,6 +99,15 @@ class SyncTest {
         other.play("independent");
         refused(()->other.open().receive(from.open().head(),from.open().archive(from.open().head())));
         other.expect("independent");
+        Side playing=new Side("Playing");playing.play("old");
+        Vault play=playing.open();play.live=true;play.scanLocal();
+        try(FileChannel fc=FileChannel.open(sibling(play.base,".lock").toPath(),StandardOpenOption.WRITE);FileLock l=fc.lock()){
+            playing.play("new");
+            Revision latest=play.scanLocal();
+            require(play.busy && latest.hash.equals(fingerprint(play.base)),"Read committed save during play");
+            refused(()->play.receive(latest,play.archive(latest)));
+            playing.expect("new");
+        }
         Side twin=new Side("Twin"),copy=new Side("Copy");
         twin.play("same");copy.play("same");sync(twin,copy);
         require(twin.open().head().id.equals(copy.open().head().id) && twin.open().conflict()==null,"Identical initial versions");

@@ -16,7 +16,7 @@ final class Vault {
     int retain=10;
     long quiet=3000;
     boolean interruptForTest;
-    boolean readOnly, inbox, once;
+    boolean readOnly, inbox, once, live, busy;
     boolean complete(){
         return once && p.containsKey("initial") && !p.getProperty("initial").equals(p.getProperty("head")) && !pending();
     }
@@ -109,7 +109,17 @@ final class Vault {
     }
     Revision scanLocal() throws IOException {
         if(complete())return head();
-        if(!readOnly)return lock(this::capture);
+        busy=false;
+        if(!readOnly){
+            try{return lock(this::capture);}
+            catch(IOException e){
+                if(!live || !"Game is running".equals(e.getMessage()) || p.containsKey("applying"))throw e;
+                // Only the committed tree, and only with two matching scans between journal checks.
+                busy=true;
+                readOnly=true;
+                try{checkStable();return capture();}finally{readOnly=false;}
+            }
+        }
         checkStable();
         return capture();
     }
@@ -117,6 +127,10 @@ final class Vault {
         Revision old=head();
         if(once && old!=null && !old.id.equals(p.getProperty("initial")))return old;
         if(!base.exists() && old==null && (base.getName().equals(DEMO)||inbox))return null;
+        if(old!=null && old.hash.equals(fingerprint(base))){
+            if(readOnly)checkStable();
+            return old;
+        }
         Snapshot s=scan(base);
         String h=s.hash();
         if(readOnly)checkStable();
@@ -135,7 +149,7 @@ final class Vault {
                 if(slots && !changed)return old;
             }
         }
-        require(scan(base).hash().equals(h),"Save changed during scan");
+        require(fingerprint(base).equals(h),"Save changed during scan");
         if(readOnly)checkStable();
         Revision v=Revision.create(s,author,old);
         if(s.modified>0)v.time=s.modified;
@@ -223,7 +237,7 @@ final class Vault {
         if(old!=null){
             Snapshot before=unpack(archive(old),old.hash);
             preserve(before,incoming);
-            require(scan(base).hash().equals(old.hash),"New local progress");
+            require(fingerprint(base).equals(old.hash),"New local progress");
             if(old.hash.equals(next.hash)){advance(next,true);return;}
         }
         require(!readOnly,"Read-only source");
@@ -239,7 +253,7 @@ final class Vault {
         Revision next=read(id);
         Snapshot s=unpack(archive(next),next.hash);
         if(!marker().exists() && base.isDirectory()){
-            String actual=scan(base).hash();
+            String actual=fingerprint(base);
             if(actual.equals(next.hash)){cleanup(s);advance(next,true);return;}
             require(head()!=null && actual.equals(head().hash),"Review interrupted restore");
         }
@@ -255,7 +269,7 @@ final class Vault {
         }
         if(!committed){
             Revision old=head();
-            if(old!=null)require(scan(base).hash().equals(old.hash),"Progress changed before commit");
+            if(old!=null)require(fingerprint(base).equals(old.hash),"Progress changed before commit");
             write(marker(),set);
         }
         for(Map.Entry<String,byte[]> e:s.files.entrySet()){
@@ -269,7 +283,7 @@ final class Vault {
             Files.move(temp.toPath(),dest.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
             if(interruptForTest)throw new IOException("Simulated interruption");
         }
-        require(scan(base).hash().equals(next.hash),"Install verification failed");
+        require(fingerprint(base).equals(next.hash),"Install verification failed");
         Files.delete(marker().toPath());cleanup(s);advance(next,true);
     }
     void cleanup(Snapshot s) throws IOException {

@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="uk.savepoint.local" android:versionCode="3" android:versionName="0.2.0-alpha.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="uk.savepoint.local" android:versionCode="4" android:versionName="0.2.0-alpha.2">
  <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.INTERNET"/>
  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
@@ -9,9 +9,10 @@
  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
  <uses-permission android:name="android.permission.WAKE_LOCK"/>
  <application android:label="SavePoint" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar" android:icon="@drawable/icon" android:largeHeap="true">
+  <service android:name=".Recovery" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
   <service android:name=".Background" android:foregroundServiceType="connectedDevice" android:exported="false"/>
   <receiver android:name=".Background$Boot" android:exported="false">
-   <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter>
+   <intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter>
   </receiver>
   <activity android:name=".Manual" android:exported="false"/>
   <activity android:name=".Main" android:exported="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden">

@@ -277,6 +277,9 @@ public class Main extends Activity {
             text(c,link.title(key),18,WHITE);
             text(c,v.once?(v.readOnly?"One save · send only":"One save · receive only"):v.readOnly?"Read-only test · committed saves only":v.inbox?"Private inbox · Peanuts unchanged":key.equals(Vault.DEMO)?"Isolated test · no game data":key,13,GRAY);
             if(h!=null)text(c,(other==null?"":"Local    ")+info(h)+"   ·   "+h.hash.substring(0,10),14,WHITE);
+            if(v.complete())button(c,"Enable two-way sync",MINT,()->confirm("Enable two-way sync?",
+                "Use the completed handoff as the last common version. Enable on both devices. Back up before replacing progress and wait while the receiving game runs.",
+                "Enable",()->link.doTask(()->link.promote(key))));
             if(other!=null){
                 text(c,"Peer    "+info(other)+"   ·   "+other.hash.substring(0,10),14,WHITE);
                 LinearLayout r=line(c,wide,0,0);
@@ -368,7 +371,7 @@ public class Main extends Activity {
                 }).show();
         });
         button(c,"View sync history",SOFT,this::history);
-        c=card();eyebrow(c,"SavePoint   /   0.2.0 alpha 1");
+        c=card();eyebrow(c,"SavePoint   /   0.2.0 alpha 2");
         text(c,"Install the signed APK over this app. If Android reports a signature mismatch, cancel and keep the installed app. Updates require GitHub access. Sync stays local.",14,GRAY);
         button(c,"Open private releases",SOFT,()->settingsIntent(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/Maxfletcherd/SavePoint/releases"))));
     }
